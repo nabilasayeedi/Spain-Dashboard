@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spain in the world economy</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#eef1f3;--card:#fff;--ink:#16252d;--mute:#5b6b74;--line:#d6dde1;--es:#c8102e;--us:#1f4e9c;--de:#4b5b66;--ea:#d49a00;--gb:#2a8c6a}
+@media (prefers-color-scheme:dark){:root{--bg:#101a20;--card:#17242c;--ink:#e8eef1;--mute:#97a8b1;--line:#2a3b45;--es:#ff4d63;--us:#6aa0ff;--de:#a9b8c2;--ea:#f0b429}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+header{padding:28px 5vw 8px}h1{font:700 clamp(28px,4vw,44px)/1.1 Newsreader,Georgia,serif;margin:0 0 6px}
+.sub{color:var(--mute);max-width:70ch;margin:0}
+.status{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.pill b{display:block;font-weight:500}.pill span{color:var(--mute);font-size:13px}
+.pill.ok{border-left:4px solid #2a8c6a}.pill.err{border-left:4px solid var(--es)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 5vw;border-bottom:1px solid var(--line)}
+.seg{display:flex;gap:4px}.seg button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--us);outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px;padding:20px 5vw 40px}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+h2{font:700 21px/1.2 Newsreader,Georgia,serif;margin:0}.units{color:var(--mute);font-size:13px;margin:2px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chip{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}
+.chip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.cv{position:relative;height:290px}
+details{margin-top:10px;color:var(--mute);font-size:13px}summary{cursor:pointer;color:var(--ink)}
+dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px}dt{font-weight:500;color:var(--ink)}dd{margin:0}
+dd a{color:var(--us);word-break:break-all}.fxmode{margin-bottom:8px}
+</style></head><body>
+<header><h1>Spain in the world economy</h1>
+<p class="sub">Six indicators comparing Spain with the euro area, Germany and the United States. All data come from central banks, statistical agencies and international organisations. Click legend entries to hide or show a country.</p>
+<div class="status" id="status" role="status"></div></header>
+<nav aria-label="Dashboard controls">
+<div class="seg" id="groups" role="group" aria-label="Topic"></div>
+<div class="seg" id="ranges" role="group" aria-label="Time window"></div></nav>
+<main id="main"></main>
+<script>
+const COL={"Spain":"--es","United States":"--us","Germany":"--de","Euro area":"--ea","EUR/USD":"--es"};
+const GROUPS=[["all","All"],["markets","Markets"],["prices","Prices and jobs"],["growth","Growth and external"]];
+const RANGES=[["5","5 years"],["10","10 years"],["0","Since 2005"]];
+let D=null,group="all",range="10",fxMode="level",charts={};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function seg(el,items,get,set){el.innerHTML="";items.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.setAttribute("aria-pressed",get()===k);b.onclick=()=>{set(k);render()};el.append(b)})}
+function fmtT(iso){return new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}
+function labels(s){const all=new Set();Object.values(s.series).forEach(v=>v.forEach(p=>all.add(p[0])));let L=[...all].sort();
+ if(range!=="0"){const c=String(new Date().getFullYear()-(+range));L=L.filter(x=>x>=c)}return L}
+function render(){
+ seg(document.getElementById("groups"),GROUPS,()=>group,k=>group=k);seg(document.getElementById("ranges"),RANGES,()=>range,k=>range=k);
+ Object.values(charts).forEach(c=>c.destroy());charts={};const main=document.getElementById("main");main.innerHTML="";
+ D.indicators.filter(s=>group==="all"||s.group===group).forEach(s=>{
+  const L=labels(s),a=document.createElement("article");
+  const latestAll=Object.values(s.latest).sort().pop();
+  const chips=Object.entries(s.series).map(([k,v])=>{const p=v[v.length-1];return `<span class="chip"><i style="background:var(${COL[k]||"--de"})"></i>${k}: <b>${p[1].toFixed(2)}</b> (${p[0]})</span>`}).join("");
+  a.innerHTML=`<h2>${s.title}</h2><p class="units">${s.units} · ${s.frequency}</p>
+  ${s.id==="fx"?`<div class="seg fxmode" role="group" aria-label="FX display"><button aria-pressed="${fxMode==="level"}" data-m="level">Level</button><button aria-pressed="${fxMode==="rebased"}" data-m="rebased">Rebased to 100</button></div>`:""}
+  <div class="chips">${chips}</div><div class="cv"><canvas></canvas></div>
+  <details><summary>Source, latest observation and method</summary><dl>
+  <dt>Latest observation</dt><dd>${latestAll} (per series: ${Object.entries(s.latest).map(([k,v])=>k+" "+v).join(", ")})</dd>
+  <dt>Source</dt><dd>${s.source}</dd><dt>Transformation</dt><dd>${s.transform}</dd>
+  <dt>Check against source</dt><dd>${s.urls.map(u=>`<a href="${u}" target="_blank" rel="noopener">${new URL(u).hostname}</a>`).join("<br>")}</dd></dl></details>`;
+  main.append(a);
+  a.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{fxMode=b.dataset.m;render()});
+  const ds=Object.entries(s.series).map(([k,v])=>{const m=Object.fromEntries(v);let data=L.map(x=>m[x]??null);
+   if(s.id==="fx"&&fxMode==="rebased"){const b=data.find(x=>x!=null);data=data.map(x=>x==null?null:x/b*100)}
+   return {label:k,data,borderColor:css(COL[k]||"--de"),backgroundColor:css(COL[k]||"--de"),borderWidth:k==="Spain"||k==="EUR/USD"?3:1.8,pointRadius:s.frequency==="Annual"?3:0,tension:.15,spanGaps:true}});
+  charts[s.id]=new Chart(a.querySelector("canvas"),{type:"line",data:{labels:L,datasets:ds},options:{maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+   plugins:{legend:{labels:{color:css("--ink"),usePointStyle:true,boxWidth:8}}},scales:{x:{ticks:{color:css("--mute"),maxTicksLimit:8},grid:{display:false}},y:{ticks:{color:css("--mute")},grid:{color:css("--line")},title:{display:true,text:s.id==="fx"&&fxMode==="rebased"?"Index, start = 100":s.units.split(/[,(]/)[0],color:css("--mute")}}}}});
+ });
+}
+function status(ok,msg){const newest=D&&D.indicators.flatMap(s=>Object.values(s.latest)).sort().pop();
+ document.getElementById("status").innerHTML=(D?`<div class="pill ${ok?"ok":"err"}"><b>${fmtT(D.refreshed_at)}</b><span>Last successful data refresh (when the pipeline last pulled from sources)</span></div>
+ <div class="pill"><b>${newest}</b><span>Newest observation across all series (what the data describe; varies by series, see each chart)</span></div>`:"")+
+ (ok?"":`<div class="pill err"><b>Could not reload data.json</b><span>Showing the last copy loaded. Will retry in 10 minutes.</span></div>`)}
+async function load(){try{const r=await fetch("data.json?"+Date.now());if(!r.ok)throw 0;const j=await r.json();const changed=!D||j.refreshed_at!==D.refreshed_at;D=j;status(true);if(changed)render()}
+ catch(e){if(D)status(false);else document.getElementById("status").innerHTML='<div class="pill err"><b>No data yet</b><span>Run <code>python refresh.py</code> and serve this folder over HTTP (e.g. <code>python -m http.server</code>).</span></div>'}}
+load();setInterval(load,600000);
+</script></body></html>
